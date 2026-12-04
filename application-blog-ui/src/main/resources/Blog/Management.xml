@@ -491,7 +491,7 @@
       <propertiesToShow/>
     </property>
     <property>
-      <scope>WIKI+ALL_SPACES</scope>
+      <scope>WIKI</scope>
     </property>
     <property>
       <sectionOrder/>
