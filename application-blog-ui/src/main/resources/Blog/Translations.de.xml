@@ -245,7 +245,7 @@ blog.uixMenu.save.error.notAllowed=Du darfst die Blog-Module dieses Bereichs nic
 Blog.EnablePanelsConfigurationClass_panels_Blog.AllBlogsPanel=Alle Blogs Panel
 Blog.EnablePanelsConfigurationClass_panels_Blog.ArchivePanel=Blog Archiv Panel
 Blog.EnablePanelsConfigurationClass_panels_Blog.CategoriesPanel=Blog Kategorien Panel
-Blog.EnablePanelsConfigurationClass_panels_Blog.RecentPostsPanel=Neueste Blog Beiträge
+Blog.EnablePanelsConfigurationClass_panels_Blog.RecentPostsPanel=Panel Neueste Blog Beiträge
 Blog.EnablePanelsConfigurationClass_panels_Blog.RelatedBlogsPanel=Ähnliche Blogs
 Blog.EnablePanelsConfigurationClass_panels_Blog.UnpublishedPanel=Unveröffentlichte Blog Beiträge
 
