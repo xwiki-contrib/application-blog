@@ -1102,7 +1102,7 @@ $!xwiki.jsx.use($blogScriptsDocumentName)##
     #set ($defaultBlogCategoryLocation = 'Blog')
   #end
   #getBlogProperty($blogDoc 'categoriesLocation' $defaultBlogCategoryLocation $result)
-  #set ($postsLocation = $NULL)
+  #set ($categoriesLocation = $NULL)
   #setVariable ("$categoriesLocation" $result)
 #end
 ###**
