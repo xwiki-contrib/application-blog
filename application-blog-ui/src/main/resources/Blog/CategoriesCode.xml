@@ -496,7 +496,12 @@ $escapetool.xml($!categoryDoc.getObject(${blogCategoryClassname}).getProperty('d
   #else
     #set($categoryParent = "$!categoryDoc.parent")
     #if($categoryParent == '')
-      #set($categoryParent = "{$defaultCategoryParent}")
+      ## Same root as the one used to display the category: the categories home page of its own space, except for the
+      ## legacy categories located in the default blog space.
+      #set($categoryParent = $defaultCategoryParent)
+      #if ($categoryDoc.space != $defaultBlogSpace)
+        #set($categoryParent = "${categoryDoc.space}.WebHome")
+      #end
     #end
     #set($query = ', BaseObject obj where ')
     #if($space != '')

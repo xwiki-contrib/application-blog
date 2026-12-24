@@ -125,10 +125,8 @@ class BlogCategoriesIT
         assertFalse(data.exists(parent));
         assertEquals(CATEGORIES_HOME, data.getParent(child));
         categoriesPage.deleteCategory(orphanParent.getName());
-        // This is a bug: the subcategories of a deleted category without parent get an invalid parent. They should be
-        // moved to the categories home page, Blog.Categories.WebHome. See BLOG-272: Deleting a category without a
-        // parent sets an invalid parent on its subcategories.
-        assertEquals("{Blog.Categories.WebHome}", data.getParent(orphanChild));
+        // The subcategories of a deleted category without parent are moved to the categories home page.
+        assertEquals(CATEGORIES_HOME, data.getParent(orphanChild));
     }
 
     /**
