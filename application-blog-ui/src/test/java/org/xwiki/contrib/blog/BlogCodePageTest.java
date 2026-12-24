@@ -26,6 +26,7 @@ import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
 import org.jsoup.select.Elements;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -183,6 +184,55 @@ class BlogCodePageTest extends PageTest
         assertTrue(link.select("b, strong").isEmpty(), link.html());
         assertEquals(SPECIAL_TEXT, link.text());
         assertEquals(this.xwiki.getURL(categoryReference, "view", this.context), link.attr("href"));
+    }
+
+    @Test
+    void getBlogCategoriesLocationKeepsThePostsLocationOfTheCaller() throws Exception
+    {
+        FeedFixture.registerBlogScriptService(this.componentManager);
+        createBlog(BLOG, "Blog.Categories");
+
+        assertEquals("Posts: Blog, categories: Blog.Categories", renderText(
+            "#getBlogPostsLocation('Blog' $postsLocation)\n"
+                + "#getBlogCategoriesLocation('Blog' $categoriesLocation)\n"
+                + "Posts: $!postsLocation, categories: $!categoriesLocation"));
+    }
+
+    @Test
+    void getBlogCategoriesLocationReplacesThePreviousValueOfItsOutputVariable() throws Exception
+    {
+        FeedFixture.registerBlogScriptService(this.componentManager);
+        createBlog(BLOG, "Blog.Categories");
+        createBlog("Travel", "Travel.Topics");
+
+        assertEquals("Blog: Blog.Categories, Travel: Travel.Topics", renderText(
+            "#getBlogCategoriesLocation('Blog' $categoriesLocation)\n"
+                + "#set ($blogCategoriesLocation = $categoriesLocation)\n"
+                + "#getBlogCategoriesLocation('Travel' $categoriesLocation)\n"
+                + "Blog: $!blogCategoriesLocation, Travel: $!categoriesLocation"));
+    }
+
+    private void createBlog(String space, String categoriesLocation) throws Exception
+    {
+        XWikiDocument blogDocument = new XWikiDocument(new DocumentReference(WIKI, space, "WebHome"));
+        BaseObject blogObject = blogDocument.newXObject(BLOG_CLASS_REFERENCE, this.context);
+        blogObject.setStringValue("categoriesLocation", categoriesLocation);
+        this.xwiki.saveDocument(blogDocument, this.context);
+    }
+
+    /**
+     * @param script the Velocity script of a page including {@code Blog.BlogCode}
+     * @return the text displayed by that page
+     */
+    private String renderText(String script) throws Exception
+    {
+        XWikiDocument document = new XWikiDocument(new DocumentReference(WIKI, "Sandbox", "Caller"));
+        document.setSyntax(Syntax.XWIKI_2_1);
+        document.setContent(getContent(false, script));
+        this.xwiki.saveDocument(document, this.context);
+
+        this.context.setDoc(document);
+        return renderHTMLPage(document).body().text();
     }
 
     private XWikiDocument createPost() throws Exception
