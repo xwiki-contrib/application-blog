@@ -19,8 +19,14 @@
  */
 package org.xwiki.contrib.blog;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.Date;
+import java.util.List;
 
 import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
@@ -97,19 +103,29 @@ class BlogCodePageTest extends PageTest
         loadPage(BLOG_CLASS_REFERENCE);
         loadPage(new DocumentReference("xwiki", "Blog", "BlogParameters"));
         loadPage(new DocumentReference("xwiki", "Blog", "BlogCode"));
+        loadPage(new DocumentReference(WIKI, BLOG, "CreatePost"));
         loadPage(new DocumentReference(WIKI, BLOG, "BlogPostClass"));
         loadPage(new DocumentReference(WIKI, BLOG, "CategoryClass"));
     }
 
     @ParameterizedTest
-    @ValueSource(strings = { "weekly", "monthly" })
-    void displayNavigationLinksWithSpecialCharactersInPageName(String displayType) throws Exception
+    @CsvSource({ "weekly, week, 15", "monthly, month, 4" })
+    void displayNavigationLinksWithSpecialCharactersInPageName(String displayType, String period, String number)
+        throws Exception
     {
-        DocumentReference blogReference = new DocumentReference("xwiki", "Sandbox", BLOG_PAGE_NAME);
+        FeedFixture.registerBlogScriptService(this.componentManager);
+        BlogPostQueryFixture queries = new BlogPostQueryFixture(this.componentManager);
+        createDatedPost(queries, "OlderPost", LocalDateTime.of(2015, 3, 4, 12, 0));
+        createDatedPost(queries, "NewerPost", LocalDateTime.of(2015, 5, 13, 12, 0));
+        this.request.put("year", "2015");
+        this.request.put(period, number);
+
+        // In another space, the posts would be those of the blog found by a query, which is not simulated.
+        DocumentReference blogReference = new DocumentReference(WIKI, BLOG, BLOG_PAGE_NAME);
         XWikiDocument blogDocument = new XWikiDocument(blogReference);
         blogDocument.setSyntax(Syntax.XWIKI_2_1);
         blogDocument.setContent("{{include reference=\"Blog.BlogCode\"/}}\n\n"
-            + "{{velocity}}#displayNavigationLinks($doc){{/velocity}}");
+            + "{{velocity}}#getBlogEntries($doc $entries)#displayNavigationLinks($doc){{/velocity}}");
         BaseObject blogObject = blogDocument.newXObject(BLOG_CLASS_REFERENCE, this.context);
         blogObject.setStringValue("displayType", displayType);
         this.xwiki.saveDocument(blogDocument, this.context);
@@ -122,6 +138,138 @@ class BlogCodePageTest extends PageTest
         for (Element link : links) {
             assertEquals(BLOG_PAGE_NAME, link.attr("href"));
         }
+    }
+
+    /**
+     * The blog has two posts, published on 4 March 2015 (week 10) and on 13 May 2015 (week 20). The whole year 2015
+     * belongs to the ISO weeks of 2015, so the requested week doesn't depend on the day when the test is run.
+     */
+    @ParameterizedTest
+    @CsvSource({
+        // Before the first post.
+        "monthly, month, 2, next",
+        "weekly, week, 9, next",
+        // The period of the first post.
+        "monthly, month, 3, next",
+        "weekly, week, 10, next",
+        // The period of the last post.
+        "monthly, month, 5, previous",
+        "weekly, week, 20, previous",
+        // After the last post.
+        "monthly, month, 6, previous",
+        "weekly, week, 21, previous"
+    })
+    void printBlogLinksOnlyToPeriodsWithOlderOrNewerPosts(String displayType, String period, String number,
+        String expectedLinks) throws Exception
+    {
+        BlogPostQueryFixture queries = new BlogPostQueryFixture(this.componentManager);
+        createDatedPost(queries, "FirstPost", LocalDateTime.of(2015, 3, 4, 12, 0));
+        createDatedPost(queries, "LastPost", LocalDateTime.of(2015, 5, 13, 12, 0));
+        this.request.put("year", "2015");
+        this.request.put(period, number);
+
+        assertEquals(expectedLinks, getNavigationLinks(displayType), String.format(
+            "Wrong navigation links on a %s blog with posts from 4 March (week 10) to 13 May 2015 (week 20), for %s %s",
+            displayType, period, number));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "weekly", "monthly" })
+    void printBlogWithoutPostsHasNoNavigationLinks(String displayType) throws Exception
+    {
+        new BlogPostQueryFixture(this.componentManager);
+
+        assertEquals("", getNavigationLinks(displayType),
+            String.format("Wrong navigation links on a %s blog without posts", displayType));
+    }
+
+    /**
+     * The same posts as in {@link #printBlogLinksOnlyToPeriodsWithOlderOrNewerPosts}, for a period between them.
+     */
+    @ParameterizedTest
+    @CsvSource({
+        "monthly, month, 4",
+        "weekly, week, 15"
+    })
+    void printBlogLinksToBothPeriodsBetweenPosts(String displayType, String period, String number) throws Exception
+    {
+        BlogPostQueryFixture queries = new BlogPostQueryFixture(this.componentManager);
+        createDatedPost(queries, "FirstPost", LocalDateTime.of(2015, 3, 4, 12, 0));
+        createDatedPost(queries, "LastPost", LocalDateTime.of(2015, 5, 13, 12, 0));
+        this.request.put("year", "2015");
+        this.request.put(period, number);
+
+        assertEquals("previous, next", getNavigationLinks(displayType));
+    }
+
+    /**
+     * The posts are in the periods just before and just after the displayed one. The whole year 2015 belongs to the ISO
+     * weeks of 2015, so the requested week doesn't depend on the day when the test is run.
+     */
+    @ParameterizedTest
+    @CsvSource({
+        "monthly, month, 4, 2015-03-04, 2015-05-13, year=2015&month=3, year=2015&month=5",
+        "monthly, month, 1, 2014-12-10, 2015-02-11, year=2014&month=12, year=2015&month=2",
+        "monthly, month, 12, 2015-11-11, 2016-01-13, year=2015&month=11, year=2016&month=1",
+        "weekly, week, 15, 2015-04-01, 2015-04-15, year=2015&week=14, year=2015&week=16",
+        "weekly, week, 1, 2014-12-24, 2015-01-07, year=2014&week=52, year=2015&week=2",
+        "weekly, week, 53, 2015-12-23, 2016-01-06, year=2015&week=52, year=2016&week=1"
+    })
+    void printBlogLinksToThePreviousAndNextPeriods(String displayType, String period, String number,
+        LocalDate olderDate, LocalDate newerDate, String expectedPrevious, String expectedNext) throws Exception
+    {
+        BlogPostQueryFixture queries = new BlogPostQueryFixture(this.componentManager);
+        createDatedPost(queries, "OlderPost", olderDate.atTime(12, 0));
+        createDatedPost(queries, "NewerPost", newerDate.atTime(12, 0));
+        this.request.put("year", "2015");
+        this.request.put(period, number);
+
+        Document html = renderBlog(displayType);
+
+        // Without a wiki model, the query string of a link is not in its address but in an attribute of its own.
+        String queryStringAttribute = "data-xwiki-translated-attribute-querystring";
+        assertEquals(expectedPrevious, html.select(".prevPage a").attr(queryStringAttribute), html.html());
+        assertEquals(expectedNext, html.select(".nextPage a").attr(queryStringAttribute), html.html());
+    }
+
+    /**
+     * The container of the links has a top border, which would be displayed as a line below an empty blog.
+     */
+    @ParameterizedTest
+    @ValueSource(strings = { "weekly", "monthly" })
+    void printBlogWithoutPostsHasNoNavigationArea(String displayType) throws Exception
+    {
+        new BlogPostQueryFixture(this.componentManager);
+
+        Document html = renderBlog(displayType);
+
+        assertEquals(0, html.select(".pagingLinks").size(), html.html());
+    }
+
+    /**
+     * The separator is between the two links, so it is not displayed next to a single one.
+     */
+    @ParameterizedTest
+    @CsvSource({
+        "monthly, month, 3, false",
+        "monthly, month, 4, true",
+        "monthly, month, 5, false",
+        "weekly, week, 10, false",
+        "weekly, week, 15, true",
+        "weekly, week, 20, false"
+    })
+    void printBlogSeparatesOnlyTwoNavigationLinks(String displayType, String period, String number,
+        boolean separated) throws Exception
+    {
+        BlogPostQueryFixture queries = new BlogPostQueryFixture(this.componentManager);
+        createDatedPost(queries, "FirstPost", LocalDateTime.of(2015, 3, 4, 12, 0));
+        createDatedPost(queries, "LastPost", LocalDateTime.of(2015, 5, 13, 12, 0));
+        this.request.put("year", "2015");
+        this.request.put(period, number);
+
+        Document html = renderBlog(displayType);
+
+        assertEquals(separated, html.select(".pagingLinks").text().contains("|"), html.html());
     }
 
     @ParameterizedTest
@@ -218,6 +366,58 @@ class BlogCodePageTest extends PageTest
         BaseObject blogObject = blogDocument.newXObject(BLOG_CLASS_REFERENCE, this.context);
         blogObject.setStringValue("categoriesLocation", categoriesLocation);
         this.xwiki.saveDocument(blogDocument, this.context);
+    }
+
+    private void createDatedPost(BlogPostQueryFixture queries, String name, LocalDateTime date) throws Exception
+    {
+        Date publishDate = Date.from(date.atZone(ZoneId.systemDefault()).toInstant());
+        XWikiDocument postDocument = new XWikiDocument(new DocumentReference(WIKI, "Travel", name));
+        BaseObject postObject =
+            postDocument.newXObject(new DocumentReference(WIKI, BLOG, "BlogPostClass"), this.context);
+        postObject.setDateValue("publishDate", publishDate);
+        postObject.setStringListValue("category", Collections.emptyList());
+        this.xwiki.saveDocument(postDocument, this.context);
+        queries.addPost("Travel." + name, publishDate);
+    }
+
+    /**
+     * @param displayType how the posts of the blog are split into pages, e.g. {@code monthly}
+     * @return the links displayed below the posts of the blog: {@code previous}, {@code next}, both separated by a
+     *     comma, or an empty string
+     */
+    private String getNavigationLinks(String displayType) throws Exception
+    {
+        Document html = renderBlog(displayType);
+        List<String> links = new ArrayList<>();
+        if (!html.select(".prevPage a").isEmpty()) {
+            links.add("previous");
+        }
+        if (!html.select(".nextPage a").isEmpty()) {
+            links.add("next");
+        }
+        return String.join(", ", links);
+    }
+
+    /**
+     * @param displayType how the posts of the blog are split into pages, e.g. {@code monthly}
+     * @return the page of the blog
+     */
+    private Document renderBlog(String displayType) throws Exception
+    {
+        FeedFixture.registerBlogScriptService(this.componentManager);
+        XWikiDocument blogDocument = new XWikiDocument(new DocumentReference(WIKI, "Travel", "WebHome"));
+        blogDocument.setSyntax(Syntax.XWIKI_2_1);
+        blogDocument.setContent(getContent(false, "#printBlog($doc)"));
+        BaseObject blogObject = blogDocument.newXObject(BLOG_CLASS_REFERENCE, this.context);
+        blogObject.setStringValue("displayType", displayType);
+        this.xwiki.saveDocument(blogDocument, this.context);
+
+        this.context.setDoc(blogDocument);
+        Document html = renderHTMLPage(blogDocument);
+
+        // Make sure that the blog is displayed, because the absence of links is expected in some cases.
+        assertEquals(1, html.select(".hfeed.index").size(), html.html());
+        return html;
     }
 
     /**

@@ -294,6 +294,7 @@ $!xwiki.jsx.use($blogScriptsDocumentName)##
   #set($dateFormatter = $xwiki.jodatime.getDateTimeFormatterForPattern('yyyy-MM-dd'))
   #set($minDay = $dateFormatter.print($weekDate.toMutableDateTime().weekOfWeekyear().roundFloor()))
   #set($maxDay = $dateFormatter.print($weekDate.toMutableDateTime().weekOfWeekyear().roundCeiling()))
+  #_checkOlderAndNewerEntries($query $queryParams $minDay $maxDay)
   #set($query = "${query} and publishDate.value &gt;= '$minDay' and publishDate.value &lt; '$maxDay'")
   #set($countQueryObj = $services.query.hql($query).addFilter("unique"))
   #set($queryObj = $services.query.hql("${query} order by publishDate.value desc").addFilter("unique"))
@@ -324,6 +325,7 @@ $!xwiki.jsx.use($blogScriptsDocumentName)##
   #set($dateFormatter = $xwiki.jodatime.getDateTimeFormatterForPattern('yyyy-MM-dd'))
   #set($minDay = $dateFormatter.print($monthDate.toMutableDateTime().monthOfYear().roundFloor()))
   #set($maxDay = $dateFormatter.print($monthDate.toMutableDateTime().monthOfYear().roundCeiling()))
+  #_checkOlderAndNewerEntries($query $queryParams $minDay $maxDay)
   #set($query = "${query} and publishDate.value &gt;= '$minDay' and publishDate.value &lt; '$maxDay'")
   #set($countQueryObj = $services.query.hql($query).addFilter("unique"))
   #set($queryObj = $services.query.hql("${query} order by publishDate.value desc").addFilter("unique"))
@@ -331,6 +333,26 @@ $!xwiki.jsx.use($blogScriptsDocumentName)##
   #bindQueryParameters($queryObj $queryParams)
   #set($totalEntries = $countQueryObj.count())
   #set($discard = $entries.addAll($queryObj.execute()))
+#end
+##
+##
+##
+#**
+ * Checks if there are entries before and after the week or the month being displayed. The result is stored in the global
+ * variables &lt;tt&gt;$hasOlderEntries&lt;/tt&gt; and &lt;tt&gt;$hasNewerEntries&lt;/tt&gt;, used by #displayNavigationLinks.
+ *
+ * @param query The base query for selecting entries, without any restriction on the publish date.
+ * @param queryParams The parameters to bind with the query.
+ * @param minDay The first day of the displayed period, in the &lt;tt&gt;yyyy-MM-dd&lt;/tt&gt; format.
+ * @param maxDay The day following the displayed period, in the &lt;tt&gt;yyyy-MM-dd&lt;/tt&gt; format.
+ *###
+#macro(_checkOlderAndNewerEntries $query $queryParams $minDay $maxDay)
+  #set($olderQueryObj = $services.query.hql("${query} and publishDate.value &lt; '$minDay'").addFilter("unique"))
+  #set($newerQueryObj = $services.query.hql("${query} and publishDate.value &gt;= '$maxDay'").addFilter("unique"))
+  #bindQueryParameters($olderQueryObj $queryParams)
+  #bindQueryParameters($newerQueryObj $queryParams)
+  #set($hasOlderEntries = $olderQueryObj.setLimit(1).execute().size() &gt; 0)
+  #set($hasNewerEntries = $newerQueryObj.setLimit(1).execute().size() &gt; 0)
 #end
 ##
 ##
@@ -897,7 +919,8 @@ $!xwiki.jsx.use($blogScriptsDocumentName)##
 ##
 ##
 #**
- * Displays blog pagination links (older and newer entries).
+ * Displays blog pagination links (older and newer entries). Each link is displayed only when there are such entries, so
+ * the entries must be retrieved first, with #getBlogEntries for instance.
  * 
  * @param blogDoc the XDocument holding the blog definition object.
  *###
@@ -905,23 +928,39 @@ $!xwiki.jsx.use($blogScriptsDocumentName)##
   (% class="clearfloats" %)((()))
   #getBlogDisplayType($blogDoc $displayType)
   #if($displayType == 'weekly')
-    (% class="pagingLinks" %)(((
-    #getRequestedWeek($weekDate)
-    $weekDate.addWeeks(-1)##
-    (% class="prevPage" %)**[[« {{translation key='blog.code.previousweek'/}}&gt;&gt;$services.rendering.escape($doc.documentReference.name, $doc.syntax)||queryString="year=$weekDate.weekyear&amp;week=$weekDate.weekOfWeekyear" class="button"]]**(%%)
-    #sep()
-    $weekDate.addWeeks(2)## 2 because we already subtracted 1 above
-    (% class="nextPage" %)**[[{{translation key='blog.code.nextweek'/}} »&gt;&gt;$services.rendering.escape($doc.documentReference.name, $doc.syntax)||queryString="year=$weekDate.weekyear&amp;week=$weekDate.weekOfWeekyear" class="button"]]**(%%)
-    )))
+    #if ($hasOlderEntries || $hasNewerEntries)
+      (% class="pagingLinks" %)(((
+      #getRequestedWeek($weekDate)
+      $weekDate.addWeeks(-1)##
+      #if ($hasOlderEntries)
+        (% class="prevPage" %)**[[« {{translation key='blog.code.previousweek'/}}&gt;&gt;$services.rendering.escape($doc.documentReference.name, $doc.syntax)||queryString="year=$weekDate.weekyear&amp;week=$weekDate.weekOfWeekyear" class="button"]]**(%%)
+      #end
+      #if ($hasOlderEntries &amp;&amp; $hasNewerEntries)
+        #sep()
+      #end
+      $weekDate.addWeeks(2)## 2 because we already subtracted 1 above
+      #if ($hasNewerEntries)
+        (% class="nextPage" %)**[[{{translation key='blog.code.nextweek'/}} »&gt;&gt;$services.rendering.escape($doc.documentReference.name, $doc.syntax)||queryString="year=$weekDate.weekyear&amp;week=$weekDate.weekOfWeekyear" class="button"]]**(%%)
+      #end
+      )))
+    #end
   #elseif($displayType == 'monthly')
-    (% class="pagingLinks" %)(((
-    #getRequestedMonth($monthDate)
-    $monthDate.addMonths(-1)##
-    (% class="prevPage" %)**[[« {{translation key='blog.code.previousmonth'/}}&gt;&gt;$services.rendering.escape($doc.documentReference.name,$doc.syntax)||queryString="year=$monthDate.year&amp;month=$monthDate.monthOfYear" class="button"]]**(%%)
-    #sep()
-    $monthDate.addMonths(2)## 2 because we already subtracted 1 above
-    (% class="nextPage" %)**[[{{translation key='blog.code.nextmonth'/}} »&gt;&gt;$services.rendering.escape($doc.documentReference.name,$doc.syntax)||queryString="year=$monthDate.year&amp;month=$monthDate.monthOfYear" class="button"]]**(%%)
-    )))
+    #if ($hasOlderEntries || $hasNewerEntries)
+      (% class="pagingLinks" %)(((
+      #getRequestedMonth($monthDate)
+      $monthDate.addMonths(-1)##
+      #if ($hasOlderEntries)
+        (% class="prevPage" %)**[[« {{translation key='blog.code.previousmonth'/}}&gt;&gt;$services.rendering.escape($doc.documentReference.name,$doc.syntax)||queryString="year=$monthDate.year&amp;month=$monthDate.monthOfYear" class="button"]]**(%%)
+      #end
+      #if ($hasOlderEntries &amp;&amp; $hasNewerEntries)
+        #sep()
+      #end
+      $monthDate.addMonths(2)## 2 because we already subtracted 1 above
+      #if ($hasNewerEntries)
+        (% class="nextPage" %)**[[{{translation key='blog.code.nextmonth'/}} »&gt;&gt;$services.rendering.escape($doc.documentReference.name,$doc.syntax)||queryString="year=$monthDate.year&amp;month=$monthDate.monthOfYear" class="button"]]**(%%)
+      #end
+      )))
+    #end
   #elseif($displayType == 'all')
   #else
     ## Paginated
