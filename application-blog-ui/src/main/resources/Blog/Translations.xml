@@ -224,6 +224,15 @@ blog.livetable._actions=Actions
 rendering.macro.blogs.name=All Blogs Livetable
 rendering.macro.blogs.description=The blogs macro is used to list on a livetable all the blog available on the wiki.
 
+# Blog post macros
+rendering.macro.blogpostcreate.name=Blog Post Create
+rendering.macro.blogpostlist.name=Blog Post List
+rendering.macro.blogPostLayoutCards.name=Cards Blog Post Layout
+rendering.macro.blogPostLayoutCompact.name=Blog Post Layout Compact
+rendering.macro.blogPostLayoutFull.name=Blog Post Layout Full
+rendering.macro.blogPostLayoutImage.name=Blog Post Layout Image
+rendering.macro.blogPostLayoutLink.name=Blog Post Layout Link
+
 # Notifications
 blog.applicationName=Blog
 blog.events.blogpostpublished.description=A blog post is published
