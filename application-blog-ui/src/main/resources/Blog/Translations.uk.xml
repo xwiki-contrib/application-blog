@@ -222,6 +222,15 @@ blog.livetable._actions=Дії
 rendering.macro.blogs.name=Динамічна таблиця усіх блогів
 rendering.macro.blogs.description=Макрос блогів використовується для переліку всіх блогів, доступних у вікі, у вигляді динамічної таблиці.
 
+# Blog post macros
+rendering.macro.blogpostcreate.name=Створення публікації блогу
+rendering.macro.blogpostlist.name=Список публікацій блогу
+rendering.macro.blogPostLayoutCards.name=Макет публікації блогу (картки)
+rendering.macro.blogPostLayoutCompact.name=Макет публікації блогу (компактний)
+rendering.macro.blogPostLayoutFull.name=Макет публікації блогу (повний)
+rendering.macro.blogPostLayoutImage.name=Макет публікації блогу (із зображенням)
+rendering.macro.blogPostLayoutLink.name=Макет публікації блогу (посилання)
+
 # Notifications
 blog.applicationName=Блог
 blog.events.blogpostpublished.description=Опубліковано публікацію
