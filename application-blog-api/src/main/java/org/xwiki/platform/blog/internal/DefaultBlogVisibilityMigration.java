@@ -75,9 +75,9 @@ public class DefaultBlogVisibilityMigration implements BlogVisibilityMigration
             // Detect the blog posts where the visibility is not what it should be
             final String xwql =
                     "from doc.object(Blog.BlogPostClass) obj where "
-                            + "((obj.published = 0 or obj.hidden = 1) and doc.hidden <> 1)"
+                            + "((obj.published = 0 or obj.hidden = 1) and doc.hidden <> true)"
                             + " or "
-                            + "(obj.published = 1 and obj.hidden = 0 and doc.hidden <> 0)";
+                            + "(obj.published = 1 and obj.hidden = 0 and doc.hidden <> false)";
 
             Query query = queryManager.createQuery(xwql, Query.XWQL).setWiki(wikiReference.getName());
             for (String docName : query.<String>execute()) {
